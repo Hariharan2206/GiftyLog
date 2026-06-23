@@ -42,7 +42,6 @@
 [data-theme="dark"] .btn-ghost              { background: #334155; color: var(--text); }
 [data-theme="dark"] .photo-preview          { background: #0F172A; }
 [data-theme="dark"] .gift-count-badge       { background: #064E3B; color: #6EE7B7; }
-[data-theme="dark"] .badge-Silver           { background: #1E293B; color: #94A3B8; }
 
 /* ── Dark mode toggle FAB ── */
 #gl-dark-toggle {
@@ -177,34 +176,9 @@ select.form-control { appearance: none; background-image: url("data:image/svg+xm
 .photo-placeholder { color: var(--text-muted); text-align: center; font-size: .85rem; }
 .photo-placeholder span { font-size: 2rem; display: block; margin-bottom: 4px; }
 
-/* ── Gift type badges ── */
+/* ── Gift type badge base style ── */
+/* Colors are applied via inline styles from giftTypeBadgeStyle() in shared.js */
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; }
-.badge-Cash        { background: #D1FAE5; color: #065F46; }
-.badge-Kind        { background: #EDE9FE; color: #4C1D95; }
-.badge-Gold        { background: #FEF3C7; color: #92400E; }
-.badge-Silver      { background: #F1F5F9; color: #334155; }
-.badge-Electronics { background: #DBEAFE; color: #1E40AF; }
-.badge-Other       { background: #FCE7F3; color: #9D174D; }
-
-/* ── Gift type card accent (left border + thumb tint) ── */
-.gift-card.type-Cash,        .gift-row.type-Cash        { border-left: 4px solid #10B981; }
-.gift-card.type-Kind,        .gift-row.type-Kind        { border-left: 4px solid #8B5CF6; }
-.gift-card.type-Gold,        .gift-row.type-Gold        { border-left: 4px solid #F59E0B; }
-.gift-card.type-Silver,      .gift-row.type-Silver      { border-left: 4px solid #94A3B8; }
-.gift-card.type-Electronics, .gift-row.type-Electronics { border-left: 4px solid #3B82F6; }
-.gift-card.type-Other,       .gift-row.type-Other       { border-left: 4px solid #EC4899; }
-.gift-card.type-Cash        .gift-thumb,
-.gift-row.type-Cash         .gift-thumb { background: #D1FAE5; }
-.gift-card.type-Kind        .gift-thumb,
-.gift-row.type-Kind         .gift-thumb { background: #EDE9FE; }
-.gift-card.type-Gold        .gift-thumb,
-.gift-row.type-Gold         .gift-thumb { background: #FEF3C7; }
-.gift-card.type-Silver      .gift-thumb,
-.gift-row.type-Silver       .gift-thumb { background: #F1F5F9; }
-.gift-card.type-Electronics .gift-thumb,
-.gift-row.type-Electronics  .gift-thumb { background: #DBEAFE; }
-.gift-card.type-Other       .gift-thumb,
-.gift-row.type-Other        .gift-thumb { background: #FCE7F3; }
 
 /* ── Empty state ── */
 .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
