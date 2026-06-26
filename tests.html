@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GiftyLog — Test Suite</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
+    h1  { font-size: 1.4rem; font-weight: 800; color: #2CA6A4; margin-bottom: 4px; }
+    .subtitle { font-size: .82rem; color: #64748b; margin-bottom: 24px; }
+    .suite  { background: #1e293b; border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+    .suite-title { font-size: .88rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; margin-bottom: 12px; }
+    .case   { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid #334155; font-size: .875rem; }
+    .case:last-child { border-bottom: none; }
+    .badge  { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .7rem; font-weight: 800; }
+    .pass   { background: #052e16; color: #4ade80; }
+    .fail   { background: #450a0a; color: #f87171; }
+    .case-name { flex: 1; line-height: 1.4; }
+    .case-err  { font-size: .78rem; color: #f87171; background: #1c0404; border-radius: 4px; padding: 4px 8px; margin-top: 4px; font-family: monospace; white-space: pre-wrap; }
+    .summary   { background: #1e293b; border-radius: 10px; padding: 18px 20px; display: flex; gap: 24px; align-items: center; }
+    .sum-num   { font-size: 2rem; font-weight: 800; }
+    .sum-label { font-size: .75rem; color: #64748b; text-transform: uppercase; letter-spacing: .05em; }
+    .sum-pass  { color: #4ade80; }
+    .sum-fail  { color: #f87171; }
+    .progress  { height: 6px; background: #334155; border-radius: 999px; margin-top: 12px; overflow: hidden; }
+    .progress-bar { height: 100%; background: #4ade80; border-radius: 999px; transition: width .4s; }
+  </style>
+</head>
+<body>
+
+<!-- shared.js needs these globals before it loads -->
+<script>
+/* ── Browser API stubs so shared.js loads without errors ── */
+
+// Minimal localStorage stub
+const _lsStore = {};
+window.localStorage = {
+  getItem:    k   => _lsStore[k] ?? null,
+  setItem:    (k,v) => { _lsStore[k] = String(v); },
+  removeItem: k   => { delete _lsStore[k]; },
+};
+
+// Minimal sessionStorage stub
+const _ssStore = {};
+window.sessionStorage = {
+  getItem:    k     => _ssStore[k] ?? null,
+  setItem:    (k,v) => { _ssStore[k] = String(v); },
+  removeItem: k     => { delete _ssStore[k]; },
+};
+
+// config.js values (no real URL)
+const GIFTYLOG_WEB_APP_URL = '';
+const GIFTYLOG_SECRET      = '';
+</script>
+
+<!-- Load the real shared.js -->
+<script src="shared.js"></script>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   MINI TEST FRAMEWORK
+   ════════════════════════════════════════════════════════════ */
+const _suites  = [];
+let   _current = null;
+// All test thunks in registration order — run serially after describe() calls finish
+const _allTests = [];
+
+function describe(name, fn) {
+  _current = { name, cases: [] };
+  _suites.push(_current);
+  fn();           // collects `it()` registrations synchronously
+  _current = null;
+}
+
+function it(name, fn) {
+  const suite = _current;
+  // Add a placeholder so suite.cases index is reserved in order
+  const idx = suite.cases.length;
+  suite.cases.push({ name, ok: null });
+  _allTests.push(async () => {
+    try {
+      await fn();
+      suite.cases[idx] = { name, ok: true };
+    } catch(err) {
+      suite.cases[idx] = { name, ok: false, err: String(err) };
+    }
+  });
+}
+
+// Run all tests one at a time so async tests with shared mocks don't race
+async function runAll() {
+  for (const t of _allTests) await t();
+  render();
+}
+
+function expect(actual) {
+  return {
+    toBe(expected) {
+      if (actual !== expected)
+        throw new Error(`Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    },
+    toEqual(expected) {
+      const a = JSON.stringify(actual), b = JSON.stringify(expected);
+      if (a !== b) throw new Error(`Expected ${b}, got ${a}`);
+    },
+    toContain(sub) {
+      if (!String(actual).includes(sub))
+        throw new Error(`Expected "${actual}" to contain "${sub}"`);
+    },
+    toBeTruthy() {
+      if (!actual) throw new Error(`Expected truthy, got ${JSON.stringify(actual)}`);
+    },
+    toBeFalsy() {
+      if (actual) throw new Error(`Expected falsy, got ${JSON.stringify(actual)}`);
+    },
+    toMatch(re) {
+      if (!re.test(String(actual)))
+        throw new Error(`Expected "${actual}" to match ${re}`);
+    },
+    not: {
+      toBe(expected) {
+        if (actual === expected)
+          throw new Error(`Expected not ${JSON.stringify(expected)}`);
+      },
+      toContain(sub) {
+        if (String(actual).includes(sub))
+          throw new Error(`Expected "${actual}" NOT to contain "${sub}"`);
+      },
+    }
+  };
+}
+
+/* ════════════════════════════════════════════════════════════
+   TEST SUITES
+   ════════════════════════════════════════════════════════════ */
+
+/* ── 1. esc() — HTML escaping ── */
+describe('esc() — HTML escaping', () => {
+  it('escapes & to &amp;',                () => expect(esc('a & b')).toBe('a &amp; b'));
+  it('escapes < to &lt;',                 () => expect(esc('<script>')).toContain('&lt;'));
+  it('escapes > to &gt;',                 () => expect(esc('<b>hi</b>')).toContain('&gt;'));
+  it('escapes " to &quot;',               () => expect(esc('"quoted"')).toContain('&quot;'));
+  it('returns "0" for numeric 0',         () => expect(esc(0)).toBe('0'));
+  it('returns "false" for boolean false', () => expect(esc(false)).toBe('false'));
+  it('returns "" for null',               () => expect(esc(null)).toBe(''));
+  it('returns "" for undefined',          () => expect(esc(undefined)).toBe(''));
+  it('normal string passes through',      () => expect(esc('Hello')).toBe('Hello'));
+  it('XSS payload is neutralised',        () => {
+    const out = esc('<img src=x onerror="alert(1)">');
+    expect(out).not.toContain('<img');
+    expect(out).toContain('&lt;img');
+  });
+});
+
+/* ── 2. giftTypeEmoji() ── */
+describe('giftTypeEmoji() — emoji resolution', () => {
+  it('Cash → 💵',            () => expect(giftTypeEmoji('Cash')).toBe('💵'));
+  it('Gold → 🥇',            () => expect(giftTypeEmoji('Gold')).toBe('🥇'));
+  it('Silver → 🥈',          () => expect(giftTypeEmoji('Silver')).toBe('🥈'));
+  it('Electronics → 📱',     () => expect(giftTypeEmoji('Electronics')).toBe('📱'));
+  it('case-insensitive cash', () => expect(giftTypeEmoji('CASH')).toBe('💵'));
+  it('partial match "Clothing"', () => expect(giftTypeEmoji('Clothing')).toBe('👗'));
+  it('null → 🎁 fallback',   () => expect(giftTypeEmoji(null)).toBe('🎁'));
+  it('empty → 🎁 fallback',   () => expect(giftTypeEmoji('')).toBe('🎁'));
+  it('unknown type returns a fallback emoji (non-empty)', () => {
+    const e = giftTypeEmoji('XYZ_UNKNOWN_TYPE_9999');
+    expect(e.length).toBeTruthy();
+  });
+  it('same unknown type always returns the same emoji', () => {
+    expect(giftTypeEmoji('Widget')).toBe(giftTypeEmoji('Widget'));
+  });
+});
+
+/* ── 3. giftTypeColor() ── */
+describe('giftTypeColor() — color assignment', () => {
+  // Reset internal map by using types we haven't touched yet
+  it('returns an object with bg, text, border', () => {
+    const c = giftTypeColor('__TestTypeA__');
+    expect(typeof c.bg).toBe('string');
+    expect(typeof c.text).toBe('string');
+    expect(typeof c.border).toBe('string');
+  });
+  it('same type always returns the same color', () => {
+    const c1 = giftTypeColor('__TestTypeB__');
+    const c2 = giftTypeColor('__TestTypeB__');
+    expect(c1.bg).toBe(c2.bg);
+  });
+  it('different types return different colors', () => {
+    const c1 = giftTypeColor('__TypeC__');
+    const c2 = giftTypeColor('__TypeD__');
+    // bg colors should differ (palette is large enough)
+    expect(c1.bg).not.toBe(c2.bg);
+  });
+  it('null defaults to "Other"', () => {
+    const c = giftTypeColor(null);
+    expect(typeof c.bg).toBe('string');
+  });
+});
+
+/* ── 4. giftTypeBadgeStyle / CardStyle / ThumbStyle ── */
+describe('giftType*Style() — inline style strings', () => {
+  it('badgeStyle contains background:', () => expect(giftTypeBadgeStyle('Cash')).toContain('background:'));
+  it('badgeStyle contains color:',      () => expect(giftTypeBadgeStyle('Cash')).toContain('color:'));
+  it('badgeStyle contains border:',     () => expect(giftTypeBadgeStyle('Cash')).toContain('border:'));
+  it('cardStyle contains border-left:', () => expect(giftTypeCardStyle('Gold')).toContain('border-left:'));
+  it('thumbStyle contains background:', () => expect(giftTypeThumbStyle('Kind')).toContain('background:'));
+});
+
+/* ── 5. fmtDate() ── */
+describe('fmtDate() — date formatting', () => {
+  it('returns "—" for empty string',    () => expect(fmtDate('')).toBe('—'));
+  it('returns "—" for null',            () => expect(fmtDate(null)).toBe('—'));
+  it('returns "—" for undefined',       () => expect(fmtDate(undefined)).toBe('—'));
+  it('formats ISO date string',         () => {
+    const r = fmtDate('2024-06-17');
+    expect(r).toContain('2024');
+    expect(r).not.toBe('—');
+  });
+  it('formats ISO datetime string',     () => {
+    const r = fmtDate('2024-06-17T10:30:00.000Z');
+    expect(r).toContain('2024');
+  });
+  it('returns "—" for invalid string',  () => expect(fmtDate('not-a-date')).toBe('—'));
+  it('handles Excel serial (45460 ≈ 2024-06-18)', () => {
+    const r = fmtDate(45460);
+    expect(r).not.toBe('—');
+    expect(r).toContain('2024');
+  });
+});
+
+/* ── 6. fmt() ── */
+describe('fmt() — timestamp formatting', () => {
+  it('returns "—" for empty',       () => expect(fmt('')).toBe('—'));
+  it('returns "—" for null',        () => expect(fmt(null)).toBe('—'));
+  it('formats ISO timestamp',       () => {
+    const r = fmt('2024-06-17T10:30:00.000Z');
+    expect(r).not.toBe('—');
+    expect(r).toContain('2024');
+  });
+  it('returns "—" for garbage',     () => expect(fmt('garbage')).toBe('—'));
+});
+
+/* ── 7. toInputDate() ── */
+describe('toInputDate() — convert to YYYY-MM-DD', () => {
+  it('returns "" for null',             () => expect(toInputDate(null)).toBe(''));
+  it('returns "" for empty string',     () => expect(toInputDate('')).toBe(''));
+  it('passes through YYYY-MM-DD',       () => expect(toInputDate('2024-06-17')).toBe('2024-06-17'));
+  it('strips time from ISO datetime',   () => expect(toInputDate('2024-06-17T10:30:00Z')).toBe('2024-06-17'));
+  it('handles Excel serial',            () => {
+    const r = toInputDate(45460);
+    expect(r).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it('returns "" for invalid string',   () => expect(toInputDate('blah')).toBe(''));
+});
+
+/* ── 8. Comma-split search logic (mirrors renderGifts / setupGifterSearch) ── */
+describe('Comma-split drilldown search logic', () => {
+  const gifts = [
+    { gifterName: 'Gowri Ammal', address: 'Tirupur',  giftType: 'Cash',  quantity: 5000 },
+    { gifterName: 'Gowri Ammal', address: 'Chennai',  giftType: 'Gold',  quantity: 10  },
+    { gifterName: 'Ravi Kumar',  address: 'Coimbatore', giftType: 'Kind', quantity: 1  },
+    { gifterName: 'Priya',       address: 'Tirupur',  giftType: 'Cash',  quantity: 2000 },
+  ];
+
+  // Replicate the exact search logic from gifts.html renderGifts()
+  function search(q, pool = gifts) {
+    let result = [...pool];
+    if (q) {
+      const parts    = q.split(',');
+      const namePart = parts[0].trim();
+      const addrPart = (parts[1] || '').trim();
+      if (namePart) result = result.filter(g => (g.gifterName || '').toLowerCase().includes(namePart));
+      if (addrPart) result = result.filter(g => (g.address    || '').toLowerCase().includes(addrPart));
+    }
+    return result;
+  }
+
+  it('empty query returns all gifts',         () => expect(search('').length).toBe(4));
+  it('name only — matches both Gowri rows',   () => expect(search('gowri ammal').length).toBe(2));
+  it('name + address — drills to Tirupur',    () => {
+    const r = search('gowri ammal,tirupur');
+    expect(r.length).toBe(1);
+    expect(r[0].address).toBe('Tirupur');
+  });
+  it('name + address — drills to Chennai',    () => {
+    const r = search('gowri ammal,chennai');
+    expect(r.length).toBe(1);
+    expect(r[0].address).toBe('Chennai');
+  });
+  it('leading comma searches address only',   () => {
+    const r = search(',tirupur');
+    expect(r.length).toBe(2); // Gowri (Tirupur) + Priya (Tirupur)
+  });
+  it('no match returns empty array',          () => expect(search('nobody').length).toBe(0));
+  it('address-only partial match',            () => expect(search(',coimbatore').length).toBe(1));
+});
+
+/* ── 9. Gifter insight — unique person detection ── */
+describe('Gifter insight — unique person detection', () => {
+  const gifts = [
+    { gifterName: 'Gowri Ammal', address: 'Tirupur',  giftType: 'Cash',  quantity: 5000 },
+    { gifterName: 'Gowri Ammal', address: 'Tirupur',  giftType: 'Kind',  quantity: 1   },
+    { gifterName: 'Gowri Ammal', address: 'Chennai',  giftType: 'Gold',  quantity: 10  },
+    { gifterName: 'Ravi Kumar',  address: 'Coimbatore', giftType: 'Cash', quantity: 3000 },
+  ];
+
+  // Replicate the unique-person logic from setupGifterSearch show()
+  function uniquePersons(matched) {
+    return [...new Map(matched.map(g =>
+      [`${(g.gifterName||'').toLowerCase()}|${(g.address||'').toLowerCase()}`, g]
+    )).values()];
+  }
+
+  it('Gowri Tirupur (2 gifts) → 1 unique person', () => {
+    const matched = gifts.filter(g => g.address === 'Tirupur');
+    expect(uniquePersons(matched).length).toBe(1);
+  });
+  it('all Gowri rows (Tirupur+Chennai) → 2 unique persons', () => {
+    const matched = gifts.filter(g => g.gifterName === 'Gowri Ammal');
+    expect(uniquePersons(matched).length).toBe(2);
+  });
+  it('drilled-down Chennai → popup shows for 1 person', () => {
+    const matched = gifts.filter(g => g.gifterName === 'Gowri Ammal' && g.address === 'Chennai');
+    expect(uniquePersons(matched).length).toBe(1);
+  });
+  it('mixed names → 2 unique persons, popup hidden', () => {
+    expect(uniquePersons(gifts).length).toBe(3);
+  });
+});
+
+/* ── 10. State mutation — saveEvent / deleteEvent ── */
+describe('State mutation — saveEvent / deleteEvent', () => {
+  // Temporarily stub apiCall to a no-op
+  const _origApiCall = window.apiCall;
+  async function noopApi() { return {}; }
+
+  it('saveEvent adds a new event to state.events', async () => {
+    // Mock apiCall to succeed silently
+    window.apiCall = noopApi;
+    // Replace fetch to avoid network call
+    const origFetch = window.fetch;
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.events = [];
+    const evt = { id: 'ev-test-1', eventName: 'Test Event', venue: 'Hall A', date: '2024-01-01' };
+    await saveEvent(evt);
+    expect(state.events.length).toBe(1);
+    expect(state.events[0].id).toBe('ev-test-1');
+
+    window.fetch = origFetch;
+  });
+
+  it('saveEvent updates existing event (same id)', async () => {
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.events = [{ id: 'ev-test-1', eventName: 'Old Name' }];
+    await saveEvent({ id: 'ev-test-1', eventName: 'New Name' });
+    expect(state.events.length).toBe(1);
+    expect(state.events[0].eventName).toBe('New Name');
+
+    window.fetch = () => Promise.reject(new Error('restored'));
+  });
+
+  it('deleteEvent removes event from state.events', async () => {
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.events = [{ id: 'ev-del-1', eventName: 'To Delete' }];
+    state.gifts  = [{ id: 'g1', eventId: 'ev-del-1' }, { id: 'g2', eventId: 'ev-other' }];
+    await deleteEvent('ev-del-1');
+    expect(state.events.length).toBe(0);
+    expect(state.gifts.length).toBe(1); // gift for other event remains
+    expect(state.gifts[0].eventId).toBe('ev-other');
+  });
+});
+
+/* ── 11. State mutation — saveGift / deleteGift ── */
+describe('State mutation — saveGift / deleteGift', () => {
+  it('saveGift adds a new gift', async () => {
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.gifts = [];
+    const gift = { id: 'g-test-1', gifterName: 'Ravi', giftType: 'Cash', quantity: 1000 };
+    await saveGift(gift);
+    expect(state.gifts.length).toBe(1);
+    expect(state.gifts[0].gifterName).toBe('Ravi');
+  });
+
+  it('saveGift updates existing gift (same id)', async () => {
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.gifts = [{ id: 'g-test-1', gifterName: 'Ravi', quantity: 1000 }];
+    await saveGift({ id: 'g-test-1', gifterName: 'Ravi Kumar', quantity: 1500 });
+    expect(state.gifts.length).toBe(1);
+    expect(state.gifts[0].quantity).toBe(1500);
+  });
+
+  it('deleteGift removes only the target gift', async () => {
+    window.fetch = async () => ({ json: async () => ({ status: 'ok' }) });
+
+    state.gifts = [
+      { id: 'g-keep', gifterName: 'Alice' },
+      { id: 'g-drop', gifterName: 'Bob'   },
+    ];
+    await deleteGift('g-drop');
+    expect(state.gifts.length).toBe(1);
+    expect(state.gifts[0].id).toBe('g-keep');
+  });
+});
+
+/* ── 12. hashPin() — SHA-256 PIN hashing ── */
+describe('hashPin() — SHA-256 hashing', () => {
+  it('same PIN always hashes to the same value', async () => {
+    const h1 = await hashPin('1234');
+    const h2 = await hashPin('1234');
+    expect(h1).toBe(h2);
+  });
+  it('different PINs produce different hashes', async () => {
+    const h1 = await hashPin('1234');
+    const h2 = await hashPin('5678');
+    expect(h1).not.toBe(h2);
+  });
+  it('hash is a non-empty base64 string', async () => {
+    const h = await hashPin('0000');
+    expect(h.length > 10).toBeTruthy();
+    expect(h).toMatch(/^[A-Za-z0-9+/=]+$/);
+  });
+});
+
+/* ── 13. GIFT_EMOJI proxy ── */
+describe('GIFT_EMOJI proxy', () => {
+  it('GIFT_EMOJI["Cash"] === giftTypeEmoji("Cash")',  () => expect(GIFT_EMOJI['Cash']).toBe(giftTypeEmoji('Cash')));
+  it('GIFT_EMOJI["Gold"] === giftTypeEmoji("Gold")',  () => expect(GIFT_EMOJI['Gold']).toBe(giftTypeEmoji('Gold')));
+  it('GIFT_EMOJI["Unknown"] returns an emoji',        () => expect(GIFT_EMOJI['Unknown'].length > 0).toBeTruthy());
+});
+
+/* ════════════════════════════════════════════════════════════
+   RENDER — run after a brief tick so async tests can settle
+   ════════════════════════════════════════════════════════════ */
+function render() {
+  let passed = 0, failed = 0;
+  const suiteHTML = _suites.map(suite => {
+    const casesHTML = suite.cases.map(c => {
+      const ok = c.ok;
+      if (ok) passed++; else failed++;
+      return `
+        <div class="case">
+          <span class="badge ${ok ? 'pass' : 'fail'}">${ok ? '✓' : '✗'}</span>
+          <div class="case-name">
+            ${c.name}
+            ${!ok ? `<div class="case-err">${c.err}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+    const total  = suite.cases.length;
+    const s_pass = suite.cases.filter(c => c.ok).length;
+    return `
+      <div class="suite">
+        <div class="suite-title">${suite.name} <span style="font-weight:400;color:${s_pass===total?'#4ade80':'#f87171'}">(${s_pass}/${total})</span></div>
+        ${casesHTML}
+      </div>`;
+  }).join('');
+
+  const total = passed + failed;
+  const pct   = total ? Math.round(passed / total * 100) : 0;
+
+  document.body.innerHTML = `
+    <h1>GiftyLog — Test Suite</h1>
+    <p class="subtitle">shared.js · gifts.html logic · state mutations · async functions</p>
+
+    <div class="summary" style="margin-bottom:20px">
+      <div>
+        <div class="sum-num sum-pass">${passed}</div>
+        <div class="sum-label">Passed</div>
+      </div>
+      <div>
+        <div class="sum-num sum-fail">${failed}</div>
+        <div class="sum-label">Failed</div>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:.82rem;color:#94a3b8;margin-bottom:6px">${pct}% passing</div>
+        <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
+      </div>
+    </div>
+
+    ${suiteHTML}`;
+}
+
+// Run all tests serially then render once
+runAll();
+</script>
+</body>
+</html>

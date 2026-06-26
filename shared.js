@@ -17,8 +17,9 @@ const uuid = () =>
 const nowISO = () => new Date().toISOString();
 
 // Safely escape text before inserting it into HTML (prevents XSS injection)
+// Uses != null so that 0 and false are preserved as "0" and "false"
 const esc = s =>
-  String(s || '')
+  String(s != null ? s : '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -229,14 +230,15 @@ function setupGifterSearch({ inputId, getGifts }) {
   function show(q) {
     if (!q || q.length < 2) { hide(); return; }
 
-    // Support "name, address" drilldown — comma splits into two search terms
-    const parts    = q.split(',').map(p => p.trim()).filter(Boolean);
-    const namePart = parts[0] || '';
-    const addrPart = parts[1] || '';
+    // Support "name, address" drilldown — comma separates name from address by position
+    const parts    = q.split(',');
+    const namePart = parts[0].trim();
+    const addrPart = (parts[1] || '').trim();
 
     const pool  = getGifts();
-    let matched = namePart ? pool.filter(g => (g.gifterName || '').toLowerCase().includes(namePart)) : [...pool];
-    if (addrPart) matched = matched.filter(g => (g.address || '').toLowerCase().includes(addrPart));
+    let matched = [...pool];
+    if (namePart) matched = matched.filter(g => (g.gifterName || '').toLowerCase().includes(namePart));
+    if (addrPart) matched = matched.filter(g => (g.address   || '').toLowerCase().includes(addrPart));
     if (!matched.length) { hide(); return; }
 
     // Only show the popup when ALL results belong to one unique person.

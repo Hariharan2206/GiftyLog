@@ -176,10 +176,11 @@
 
     if (activeFilter !== 'All') gifts = gifts.filter(g => g.giftType === activeFilter);
     if (q) {
-      const parts = q.split(',').map(p => p.trim()).filter(Boolean);
-      const [namePart, addrPart] = parts;
-      gifts = gifts.filter(g => (g.gifterName || '').toLowerCase().includes(namePart));
-      if (addrPart) gifts = gifts.filter(g => (g.address || '').toLowerCase().includes(addrPart));
+      const parts    = q.split(',');
+      const namePart = parts[0].trim();
+      const addrPart = (parts[1] || '').trim();
+      if (namePart) gifts = gifts.filter(g => (g.gifterName || '').toLowerCase().includes(namePart));
+      if (addrPart) gifts = gifts.filter(g => (g.address    || '').toLowerCase().includes(addrPart));
     }
 
     gifts.sort((a, b) => new Date(b.updatedDateTime) - new Date(a.updatedDateTime));
