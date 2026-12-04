@@ -794,6 +794,84 @@ function setupPhotoInput({ inputId, previewId, b64Id, clearBtnId }) {
 
 
 /* ═══════════════════════════════════════════════════════════════
+   IMAGE PREVIEW (lightbox)
+   Clicking any gift thumbnail photo opens it in a popup that can be
+   zoomed (buttons, wheel, double-click, pinch) and dragged when zoomed.
+   Uses one delegated click listener so it works for thumbnails that
+   are re-rendered later.
+   ═══════════════════════════════════════════════════════════════ */
+function setupImagePreview() {
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="gl-lightbox" class="gl-lightbox">
+      <div class="gl-lightbox-tools">
+        <button id="gl-zoom-out"   aria-label="Zoom out"><i class="ti ti-minus"></i></button>
+        <button id="gl-zoom-in"    aria-label="Zoom in"><i class="ti ti-plus"></i></button>
+        <button id="gl-zoom-reset" aria-label="Reset zoom"><i class="ti ti-refresh"></i></button>
+        <button id="gl-zoom-close" aria-label="Close"><i class="ti ti-x"></i></button>
+      </div>
+      <img id="gl-lightbox-img" alt="Gift photo" draggable="false" />
+    </div>`);
+  const box = document.getElementById('gl-lightbox');
+  const img = document.getElementById('gl-lightbox-img');
+
+  // Zoom state: scale plus pan offset (x, y) in pixels
+  let scale = 1, x = 0, y = 0;
+  const MIN = 1, MAX = 6;
+  const apply = () => { img.style.transform = `translate(${x}px,${y}px) scale(${scale})`; img.style.cursor = scale > 1 ? 'grab' : 'zoom-in'; };
+  const reset = () => { scale = 1; x = y = 0; apply(); };
+  const zoomTo = s => { scale = Math.min(MAX, Math.max(MIN, s)); if (scale === 1) x = y = 0; apply(); };
+  const close = () => { box.classList.remove('open'); reset(); };
+
+  // Open when a gift photo thumbnail is clicked
+  document.addEventListener('click', e => {
+    const thumb = e.target.closest('.gift-thumb img');
+    if (!thumb) return;
+    img.src = thumb.src;
+    reset();
+    box.classList.add('open');
+  });
+
+  // Close: X button, click on dark backdrop, or Esc
+  document.getElementById('gl-zoom-close').addEventListener('click', close);
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+
+  // Zoom controls: buttons, mouse wheel, double-click
+  document.getElementById('gl-zoom-in').addEventListener('click',    () => zoomTo(scale * 1.5));
+  document.getElementById('gl-zoom-out').addEventListener('click',   () => zoomTo(scale / 1.5));
+  document.getElementById('gl-zoom-reset').addEventListener('click', reset);
+  box.addEventListener('wheel', e => { e.preventDefault(); zoomTo(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+  img.addEventListener('dblclick', () => zoomTo(scale > 1 ? 1 : 2.5));
+
+  // Drag to pan (mouse and touch) and pinch to zoom (touch)
+  let drag = null, pinch = 0;
+  img.addEventListener('pointerdown', e => {
+    if (scale <= 1) return;
+    drag = { px: e.clientX, py: e.clientY, x, y };
+    img.setPointerCapture(e.pointerId);
+    img.style.cursor = 'grabbing';
+  });
+  img.addEventListener('pointermove', e => {
+    if (!drag) return;
+    x = drag.x + (e.clientX - drag.px);
+    y = drag.y + (e.clientY - drag.py);
+    apply();
+  });
+  const endDrag = () => { drag = null; apply(); };
+  img.addEventListener('pointerup', endDrag);
+  img.addEventListener('pointercancel', endDrag);
+  box.addEventListener('touchmove', e => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (pinch) zoomTo(scale * d / pinch);
+    pinch = d;
+  }, { passive: false });
+  box.addEventListener('touchend', () => { pinch = 0; });
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
    DARK MODE TOGGLE
    Persists theme choice in localStorage as 'gl_theme' = 'dark'|'light'
    ═══════════════════════════════════════════════════════════════ */
@@ -844,6 +922,7 @@ async function initApp(activePage) {
   renderSidebar(activePage); // build the nav with the current page highlighted
   injectMoreSheet(activePage);
   injectDarkToggle();
+  setupImagePreview();
 
   // If the app is locked and a PIN is set, show the PIN screen immediately.
   // Otherwise start the inactivity countdown so it will lock after 1 minute idle.

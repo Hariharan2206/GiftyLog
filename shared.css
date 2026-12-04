@@ -231,7 +231,16 @@ select.form-control { appearance: none; background-image: url("data:image/svg+xm
 
 /* ── Gift thumb ── */
 .gift-thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; flex-shrink: 0; overflow: hidden; }
-.gift-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gift-thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+
+/* Image preview popup */
+.gl-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; z-index: 9000; padding: 20px; }
+.gl-lightbox.open { display: flex; }
+.gl-lightbox { overflow: hidden; }
+.gl-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); object-fit: contain; touch-action: none; user-select: none; transition: transform .12s ease-out; }
+.gl-lightbox-tools { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; z-index: 1; }
+.gl-lightbox-tools button { width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255,255,255,.2); color: #fff; font-size: 1.2rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.gl-lightbox-tools button:hover { background: rgba(255,255,255,.35); }
 
 /* ── More bottom-sheet ── */
 #gl-more-backdrop {

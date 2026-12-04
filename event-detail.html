@@ -192,15 +192,21 @@
     evt = state.events.find(e => e.id === eventId) || evt;
     document.title = `${evt.eventName} — GiftyLog`;
     document.getElementById('evt-title').textContent = evt.eventName;
+    // Total cash received at this event (sum of quantity for gifts of type "Cash")
+    const cashTotal = state.gifts
+      .filter(g => g.eventId === eventId && (g.giftType || '').toLowerCase() === 'cash')
+      .reduce((s, g) => s + (parseFloat(g.quantity) || 0), 0);
     document.getElementById('evt-meta').innerHTML = [
       evt.venue ? `<span>🏛 ${esc(evt.venue)}</span>` : '',
       evt.place ? `<span>📍 ${esc(evt.place)}</span>` : '',
       evt.date  ? `<span>📅 ${fmtDate(evt.date)}</span>` : '',
+      `<span>💰 Cash: <b>₹${cashTotal.toLocaleString('en-IN')}</b></span>`,
     ].join('');
   }
 
   /* ── Render gifts ── */
   function renderGifts() {
+    renderHeader(); // keep the cash total in sync after add / edit / delete
     const q    = document.getElementById('search').value.toLowerCase();
     const types = ['All', ...new Set(state.gifts.filter(g => g.eventId === eventId).map(g => g.giftType).filter(Boolean))];
 
