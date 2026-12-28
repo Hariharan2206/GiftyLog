@@ -54,8 +54,6 @@
     .stat-pill.purple { border-color: var(--purple); color: var(--purple); }
     .stat-pill.emerald { border-color: var(--emerald); color: var(--emerald-dark); }
 
-    .chip:hover, .chip.active { background: var(--purple); border-color: var(--purple); color: #fff; }
-
     @media (max-width: 600px) {
       .gift-row { flex-wrap: wrap; }
       .gift-row-actions { width: 100%; justify-content: flex-end; }
@@ -163,8 +161,8 @@
             </div>
           </div>
           <div class="gift-row-actions">
-            <button class="btn btn-primary btn-sm" data-edit="${esc(g.id)}"><i class="ti ti-pencil"></i></button>
-            <button class="btn btn-rose  btn-sm" data-del="${esc(g.id)}"><i class="ti ti-trash"></i></button>
+            <button class="btn btn-primary btn-sm" data-edit="${esc(g.id)}" aria-label="Edit" title="Edit"><i class="ti ti-pencil"></i></button>
+            <button class="btn btn-rose  btn-sm" data-del="${esc(g.id)}" aria-label="Delete" title="Delete"><i class="ti ti-trash"></i></button>
           </div>
         </div>`;
     }).join('');

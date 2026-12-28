@@ -159,9 +159,13 @@ function toInputDate(val) {
   }
   const s = String(val).trim();
   if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  // Use the LOCAL day: the sheet stores Aug 31 in India as "Aug 30, 18:30 UTC",
+  // so taking the UTC day would shift the event back a day on every edit
   const d = new Date(s);
-  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  if (isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 // Hash a 4-digit PIN with SHA-256 so the raw PIN is never stored anywhere.
@@ -894,9 +898,9 @@ function _buildGiftForm() {
         </div>
         <div class="modal-body">
           <input type="hidden" id="gf-id" />
-          <div class="form-group">
-            <label class="form-label">Event *</label>
-            <select class="form-control" id="gf-event"></select>
+          <div class="form-group" id="gf-event-group">
+            <div class="form-label" id="gf-event-label">Event *</div>
+            <div class="event-picker" id="gf-event" role="radiogroup" aria-labelledby="gf-event-label"></div>
           </div>
           <div class="form-group" style="position:relative">
             <label class="form-label">Gifter Name *</label>
@@ -967,7 +971,8 @@ function _buildGiftForm() {
   $('gf-modal').addEventListener('click', e => { if (e.target.id === 'gf-modal') closeModal('gf-modal'); });
 
   $('gf-save').addEventListener('click', async () => {
-    const eventId = $('gf-event').value;
+    // Editing keeps the gift in its own event; adding uses the picked tile
+    const eventId = f.editEventId || document.querySelector('input[name=gf-event]:checked')?.value;
     const gifter  = $('gf-gifter').value.trim();
     const type    = $('gf-type').value.trim();
     const qty     = $('gf-qty').value;
@@ -1000,18 +1005,39 @@ function _buildGiftForm() {
   return f;
 }
 
+// Small calendar-leaf tile (month / day) for the event picker
+function _dateLeaf(val) {
+  const s = String(val || "");
+  const d = typeof val === "number" ? new Date((val - 25569) * 86400 * 1000)
+                                    : new Date(s.includes("T") ? s : s + "T00:00:00");
+  if (!val || isNaN(d)) return "";
+  return `<span class="date-leaf">
+    <span class="date-leaf-month">${d.toLocaleDateString(undefined, { month: "short" })}</span>
+    <span class="date-leaf-day">${d.getDate()}</span>
+  </span>`;
+}
+
 function openGiftForm({ gift = null, eventId = '', onSaved = null } = {}) {
   if (!state.events.length) { showToast('Create an event first', 'error'); return; }
   if (!_gf) _gf = _buildGiftForm();
   _gf.onSaved = onSaved;
+  _gf.editEventId = gift?.eventId || '';
   const $ = id => document.getElementById(id);
 
-  // Event dropdown — newest events first; no default unless one was passed in or only one exists
+  // Event picker — newest events first; no default unless one was passed in or only one exists
   const evts = [...state.events].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const chosen = gift?.eventId || eventId || (evts.length === 1 ? evts[0].id : '');
-  $('gf-event').innerHTML = `<option value="">Select event…</option>` +
-    evts.map(e => `<option value="${esc(e.id)}"${e.id === chosen ? ' selected' : ''}>${esc(e.eventName)}${e.date ? ' — ' + esc(fmtDate(e.date)) : ''}</option>`).join('');
+  $("gf-event").innerHTML = evts.map(e => `
+    <label class="event-option">
+      <input type="radio" name="gf-event" value="${esc(e.id)}"${e.id === chosen ? " checked" : ""} />
+      ${_dateLeaf(e.date)}
+      <span class="event-option-text">
+        <span class="event-option-name" title="${esc(e.eventName)}">${esc(e.eventName)}</span>
+        <span class="event-option-year">${esc(toInputDate(e.date).slice(0, 4))}</span>
+      </span>
+    </label>`).join("");
 
+  $('gf-event-group').style.display = _gf.editEventId ? 'none' : ''; // picker is for new gifts only
   $('gf-title').textContent = gift ? 'Edit Gift' : 'Add Gift';
   $('gf-id').value       = gift?.id         || '';
   $('gf-gifter').value   = gift?.gifterName || '';

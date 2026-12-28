@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "GiftyLog",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["D:\\Playground\\Claude\\GiftyLog\\server.js", "3000", "D:\\Playground\\Claude\\GiftyLog"],
+      "port": 3000
+    }
+  ]
+}
