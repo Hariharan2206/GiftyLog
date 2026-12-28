@@ -172,6 +172,14 @@ describe('giftTypeEmoji() — emoji resolution', () => {
   });
 });
 
+/* ── giftTypeOptions() ── */
+describe('giftTypeOptions() — type suggestions', () => {
+  const withGifts = (gifts, fn) => { const old = state.gifts; state.gifts = gifts; try { fn(); } finally { state.gifts = old; } };
+  it('offers "Gift" when no gifts exist', () => withGifts([], () => expect(giftTypeOptions().join()).toBe('Gift')));
+  it('adds "Gift" after used types',      () => withGifts([{ giftType: 'Cash' }, { giftType: 'Cash' }], () => expect(giftTypeOptions().join()).toBe('Cash,Gift')));
+  it('does not repeat an existing "gift"', () => withGifts([{ giftType: 'gift' }], () => expect(giftTypeOptions().join()).toBe('gift')));
+});
+
 /* ── 3. giftTypeColor() ── */
 describe('giftTypeColor() — color assignment', () => {
   // Reset internal map by using types we haven't touched yet

@@ -424,7 +424,7 @@
     document.getElementById('modal-gift-title').textContent = gift ? 'Edit Gift' : 'Add Gift';
     photoCtrl?.setPreview(gift?.photo || '');
     document.getElementById('gift-photo-input').value = '';
-    _giftTypeOptions = [...new Set(state.gifts.map(g => g.giftType).filter(Boolean))];
+    _giftTypeOptions = giftTypeOptions();
     openModal('modal-gift');
   }
 

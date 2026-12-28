@@ -68,6 +68,16 @@ function giftTypeEmoji(type) {
   return _EMOJI_FALLBACK[h % _EMOJI_FALLBACK.length];
 }
 
+// Types always offered in the gift forms, even before any gift uses them
+const DEFAULT_GIFT_TYPES = ['Gift'];
+
+// Every type to suggest: the ones already used, plus the defaults
+function giftTypeOptions() {
+  const used = [...new Set(state.gifts.map(g => g.giftType).filter(Boolean))];
+  const have = new Set(used.map(t => String(t).toLowerCase()));
+  return [...used, ...DEFAULT_GIFT_TYPES.filter(t => !have.has(t.toLowerCase()))];
+}
+
 // 20 distinct color sets (background / text / border) for gift type badges
 const _TYPE_PALETTE = [
   { bg: '#D1FAE5', text: '#065F46', border: '#10B981' },
@@ -962,9 +972,9 @@ function _buildGiftForm() {
     }));
   });
 
-  // Gift type suggestions from types already used
+  // Gift type suggestions
   _gfCombo($('gf-type'), $('gf-type-dd'), q =>
-    [...new Set(state.gifts.map(g => g.giftType).filter(Boolean))]
+    giftTypeOptions()
       .filter(t => t.toLowerCase().includes(q))
       .map(t => ({ label: t, pick: () => { $('gf-type').value = t; } })));
 
