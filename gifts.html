@@ -72,7 +72,10 @@
           <div class="page-title">All Gifts</div>
           <div class="page-subtitle">Every gift across all events</div>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" id="btn-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+          <button class="btn btn-emerald btn-sm" id="btn-add-gift"><i class="ti ti-plus"></i> Add Gift</button>
+        </div>
       </div>
 
       <div class="stats-bar" id="stats-bar"></div>
@@ -91,57 +94,6 @@
   </main>
 </div>
 
-<!-- Edit Gift Modal -->
-<div class="modal-overlay" id="modal-gift">
-  <div class="modal">
-    <div class="modal-header">
-      <div class="modal-title">Edit Gift</div>
-      <button class="modal-close" onclick="closeModal('modal-gift')"><i class="ti ti-x"></i></button>
-    </div>
-    <div class="modal-body">
-      <input type="hidden" id="gift-id" />
-      <input type="hidden" id="gift-event-id" />
-      <div class="form-group">
-        <label class="form-label">Gifter Name *</label>
-        <input class="form-control" id="gift-gifter" type="text" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Address</label>
-        <textarea class="form-control" id="gift-address"></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Gift Type *</label>
-        <select class="form-control" id="gift-type">
-          <option value="">Select type…</option>
-          <option>Cash</option><option>Kind</option><option>Gold</option>
-          <option>Silver</option><option>Electronics</option><option>Other</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Quantity</label>
-        <input class="form-control" id="gift-qty" type="number" min="0" step="0.01" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Photo</label>
-        <div class="photo-preview" id="gift-photo-preview">
-          <div class="photo-placeholder"><span>📷</span>Tap to upload / capture</div>
-        </div>
-        <input type="file" id="gift-photo-input" accept="image/*" style="display:none" />
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" id="btn-photo-upload"><i class="ti ti-folder-open"></i> Upload</button>
-          <button class="btn btn-ghost btn-sm" id="btn-photo-camera"><i class="ti ti-camera"></i> Camera</button>
-          <button class="btn btn-rose  btn-sm" id="btn-photo-clear" style="display:none"><i class="ti ti-x"></i> Remove</button>
-        </div>
-        <input type="hidden" id="gift-photo-b64" />
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-ghost"  onclick="closeModal('modal-gift')">Cancel</button>
-        <button class="btn btn-purple" id="btn-save-gift">Save Gift</button>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script src="config.js"></script>
 <script src="shared.js"></script>
 <script>
@@ -150,7 +102,6 @@
   await loadAll();
 
   let activeFilter = 'All';
-  let photoCtrl;
 
   /* ── Stats bar ── */
   function renderStats() {
@@ -238,7 +189,7 @@
 
     const edit = e.target.closest('[data-edit]');
     const del  = e.target.closest('[data-del]');
-    if (edit) { openGiftModal(state.gifts.find(g => g.id === edit.dataset.edit)); return; }
+    if (edit) { openGiftForm({ gift: state.gifts.find(g => g.id === edit.dataset.edit), onSaved: renderAll }); return; }
     if (del) {
       const g = state.gifts.find(g => g.id === del.dataset.del);
       confirmDelete(
@@ -248,58 +199,8 @@
     }
   });
 
-  /* ── Edit gift modal ── */
-  photoCtrl = setupPhotoInput({
-    inputId:   'gift-photo-input',
-    previewId: 'gift-photo-preview',
-    b64Id:     'gift-photo-b64',
-    clearBtnId:'btn-photo-clear',
-  });
-
-  function openGiftModal(gift) {
-    if (!gift) return;
-    document.getElementById('gift-id').value       = gift.id;
-    document.getElementById('gift-event-id').value = gift.eventId;
-    document.getElementById('gift-gifter').value   = gift.gifterName || '';
-    document.getElementById('gift-address').value  = gift.address    || '';
-    document.getElementById('gift-type').value     = gift.giftType   || '';
-    document.getElementById('gift-qty').value      = gift.quantity   || '';
-    document.getElementById('gift-photo-b64').value= gift.photo      || '';
-    document.getElementById('gift-photo-input').value = '';
-    photoCtrl.setPreview(gift.photo || '');
-    openModal('modal-gift');
-  }
-
-  document.getElementById('btn-save-gift').addEventListener('click', async () => {
-    const gifter = document.getElementById('gift-gifter').value.trim();
-    const type   = document.getElementById('gift-type').value;
-    if (!gifter) { showToast('Gifter name is required', 'error'); return; }
-    if (!type)   { showToast('Gift type is required', 'error'); return; }
-
-    const gift = {
-      id:              document.getElementById('gift-id').value,
-      eventId:         document.getElementById('gift-event-id').value,
-      gifterName:      gifter,
-      address:         document.getElementById('gift-address').value.trim(),
-      giftType:        type,
-      quantity:        parseFloat(document.getElementById('gift-qty').value) || 0,
-      photo:           document.getElementById('gift-photo-b64').value,
-      updatedDateTime: nowISO(),
-    };
-    const btn = document.getElementById('btn-save-gift');
-    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Saving…';
-    try {
-      await saveGift(gift);
-      closeModal('modal-gift');
-      renderAll();
-      showToast('Gift updated ✓', 'success');
-    } catch (err) { showToast(err.message, 'error'); }
-    finally { btn.disabled = false; btn.textContent = 'Save Gift'; }
-  });
-
-  document.getElementById('modal-gift').addEventListener('click', e => {
-    if (e.target.id === 'modal-gift') closeModal('modal-gift');
-  });
+  /* ── Add / edit gift (shared form with event dropdown) ── */
+  document.getElementById('btn-add-gift').addEventListener('click', () => openGiftForm({ onSaved: renderAll }));
 
   document.getElementById('btn-refresh').addEventListener('click', async () => { await loadAll(); renderAll(); });
 })();

@@ -331,3 +331,91 @@ select.form-control { appearance: none; background-image: url("data:image/svg+xm
   .sidebar-mobile-only  { display: flex !important; }
   #gl-dark-toggle { bottom: 74px; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   MODERN CONTROLS
+   Soft fills, gradient primary buttons, tonal secondary buttons,
+   focus rings and pill shapes. Placed last so it overrides the
+   older outlined / glowing styles above.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Buttons ── */
+.btn { border: 1px solid transparent; border-radius: 10px; padding: 10px 18px; font-weight: 600; letter-spacing: .01em;
+       transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease; }
+.btn:hover   { opacity: 1; transform: translateY(-1px); }
+.btn:active  { transform: translateY(0) scale(.98); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(44,166,164,.25); }
+.btn-sm { padding: 7px 13px; border-radius: 9px; }
+
+/* Primary actions: solid teal gradient */
+.btn-primary, .btn-emerald {
+  background: linear-gradient(135deg, #3BB8B5 0%, #2CA6A4 55%, #228F8D 100%);
+  color: #fff; border-color: transparent;
+  box-shadow: 0 2px 8px rgba(44,166,164,.35), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.btn-primary:hover, .btn-emerald:hover {
+  border-color: transparent; box-shadow: 0 6px 16px rgba(44,166,164,.42), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.btn-purple {
+  background: linear-gradient(135deg, #8B5CF6, #7C3AED); color: #fff; border-color: transparent;
+  box-shadow: 0 2px 8px rgba(124,58,237,.35);
+}
+.btn-purple:hover { border-color: transparent; box-shadow: 0 6px 16px rgba(124,58,237,.42); }
+
+/* Destructive: soft tonal red, fills in on hover */
+.btn-rose { background: rgba(244,63,94,.10); color: #E11D48; border-color: transparent; box-shadow: none; }
+.btn-rose:hover { background: #F43F5E; color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(244,63,94,.35); }
+
+/* Secondary: quiet outlined surface */
+.btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.btn-ghost:hover { border-color: var(--indigo-light); color: var(--indigo-dark); box-shadow: 0 3px 10px rgba(0,0,0,.07); }
+[data-theme="dark"] .btn-ghost { border-color: transparent; }
+[data-theme="dark"] .btn-ghost:hover { color: var(--indigo-light); }
+[data-theme="dark"] .btn-rose { background: rgba(244,63,94,.16); color: #FB7185; }
+[data-theme="dark"] .btn-rose:hover { background: #F43F5E; color: #fff; }
+
+/* ── Text inputs, selects, textareas ── */
+.form-control { border: 1.5px solid var(--border); border-radius: 10px; padding: 11px 14px; background: var(--surface);
+                transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
+.form-control::placeholder { color: var(--text-muted); opacity: .6; }
+.form-control:hover { border-color: var(--indigo-light); }
+.form-control:focus { border-color: var(--indigo); background: var(--card); box-shadow: 0 0 0 4px rgba(44,166,164,.15); }
+select.form-control {
+  appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A7A79' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+textarea.form-control { resize: vertical; line-height: 1.5; }
+.form-label { text-transform: none; letter-spacing: 0; font-size: .82rem; }
+[data-theme="dark"] .form-control:focus { box-shadow: 0 0 0 4px rgba(44,166,164,.25); }
+
+/* ── Search box ── */
+.search-input { border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 14px 12px 42px;
+                box-shadow: 0 1px 3px rgba(0,0,0,.04); transition: border-color .15s, box-shadow .15s; }
+.search-input:hover { border-color: var(--indigo-light); }
+.search-input:focus { border-color: var(--indigo); box-shadow: 0 0 0 4px rgba(44,166,164,.15); }
+.search-icon { left: 15px; }
+
+/* ── Filter chips ── */
+.chip { border: 1.5px solid var(--border); padding: 7px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.chip:hover { background: var(--surface); border-color: var(--indigo-light); color: var(--indigo-dark); }
+.chip.active, .chip.active:hover { background: linear-gradient(135deg, #3BB8B5, #2CA6A4); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(44,166,164,.35); }
+[data-theme="dark"] .chip:hover { background: #334155; color: var(--text); }
+
+/* ── Toggle switch ── */
+.toggle { width: 46px; height: 26px; }
+.toggle-slider { background: #CBD5E1; transition: background .25s ease; }
+.toggle-slider::before { width: 20px; height: 20px; left: 3px; top: 3px; transition: transform .25s cubic-bezier(.4,.2,.2,1); box-shadow: 0 2px 5px rgba(0,0,0,.25); }
+.toggle input:checked + .toggle-slider { background: linear-gradient(135deg, #3BB8B5, #2CA6A4); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+.toggle input:focus-visible + .toggle-slider { box-shadow: 0 0 0 4px rgba(44,166,164,.25); }
+[data-theme="dark"] .toggle-slider { background: #475569; }
+
+/* ── Modal and photo picker ── */
+.modal-overlay { background: rgba(15,23,42,.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.modal { border-radius: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.25); }
+.modal-close { transition: background .15s, transform .15s; }
+.modal-close:hover { transform: rotate(90deg); }
+.photo-preview { border-radius: 12px; border: 2px dashed var(--border); transition: border-color .15s, background .15s; }
+.photo-preview:hover { border-color: var(--indigo); background: rgba(44,166,164,.06); }

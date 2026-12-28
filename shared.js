@@ -167,9 +167,60 @@ function toInputDate(val) {
 // Hash a 4-digit PIN with SHA-256 so the raw PIN is never stored anywhere.
 // Prefix "giftylog:" prevents rainbow-table attacks on common PINs.
 async function hashPin(pin) {
-  if (!window.isSecureContext || !crypto.subtle) return pin; // fallback for non-HTTPS
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('giftylog:' + pin));
-  return btoa(String.fromCharCode(...new Uint8Array(buf)));
+  const data = new TextEncoder().encode('giftylog:' + pin);
+  // crypto.subtle only exists on HTTPS / localhost. On plain http (e.g. a LAN IP)
+  // use a pure-JS SHA-256 so the hash is IDENTICAL in every context — otherwise a
+  // PIN set in one place would be "incorrect" in another.
+  const bytes = (window.isSecureContext && crypto.subtle)
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', data))
+    : _sha256(data);
+  return btoa(String.fromCharCode(...bytes));
+}
+
+// Minimal SHA-256 (fallback for non-secure contexts). Returns a Uint8Array(32).
+function _sha256(msg) {
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+  // Pad: message + 0x80 + zeros + 64-bit big-endian bit length
+  const len    = msg.length;
+  const padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);
+  padded.set(msg);
+  padded[len] = 0x80;
+  const view = new DataView(padded.buffer);
+  view.setUint32(padded.length - 4, (len * 8) >>> 0);
+  view.setUint32(padded.length - 8, Math.floor(len / 0x20000000));
+
+  const w = new Uint32Array(64);
+  for (let off = 0; off < padded.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0]+a)>>>0; H[1] = (H[1]+b)>>>0; H[2] = (H[2]+c)>>>0; H[3] = (H[3]+d)>>>0;
+    H[4] = (H[4]+e)>>>0; H[5] = (H[5]+f)>>>0; H[6] = (H[6]+g)>>>0; H[7] = (H[7]+h)>>>0;
+  }
+  const out = new Uint8Array(32), ov = new DataView(out.buffer);
+  H.forEach((v, i) => ov.setUint32(i * 4, v));
+  return out;
 }
 
 
@@ -790,6 +841,188 @@ function setupPhotoInput({ inputId, previewId, b64Id, clearBtnId }) {
   });
 
   return { setPreview };
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   SHARED ADD / EDIT GIFT FORM
+   Used by the Overview and Gifts pages (the event page has its own
+   form because the event is already known there). The user picks
+   the event from a dropdown.
+   openGiftForm({ gift, eventId, onSaved })
+     gift    — pass an existing gift to edit it, omit to add a new one
+     eventId — optional event to pre-select when adding
+     onSaved — called after a successful save so the page can re-render
+   ═══════════════════════════════════════════════════════════════ */
+let _gf = null; // holds the form's elements + callbacks once it has been built
+
+// Attach a simple dropdown of suggestions to a text input.
+// getItems(query) returns [{ label, sub?, pick() }].
+function _gfCombo(input, drop, getItems) {
+  const show = () => {
+    const items = getItems(input.value.trim().toLowerCase());
+    if (!items.length) { drop.style.display = 'none'; return; }
+    drop.innerHTML = items.map((it, i) => `
+      <div class="type-opt" data-i="${i}" style="padding:8px 14px;cursor:pointer;line-height:1.3">
+        <div style="font-size:.9rem;font-weight:600">${esc(it.label)}</div>
+        ${it.sub ? `<div style="font-size:.75rem;color:var(--text-muted)">📍 ${esc(it.sub)}</div>` : ''}
+      </div>`).join('');
+    drop.style.display = 'block';
+    drop.onmousedown = e => {
+      const opt = e.target.closest('.type-opt');
+      if (!opt) return;
+      e.preventDefault();
+      items[+opt.dataset.i].pick();
+      drop.style.display = 'none';
+    };
+    drop.onmouseover = e => { const o = e.target.closest('.type-opt'); if (o) o.style.background = 'var(--surface)'; };
+    drop.onmouseout  = e => { const o = e.target.closest('.type-opt'); if (o) o.style.background = ''; };
+  };
+  input.addEventListener('input', show);
+  input.addEventListener('focus', show);
+  input.addEventListener('blur',  () => { drop.style.display = 'none'; });
+}
+
+function _buildGiftForm() {
+  const dropStyle = 'display:none;position:absolute;left:0;right:0;top:100%;background:var(--card);border:1.5px solid var(--border);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);z-index:600;max-height:180px;overflow-y:auto;margin-top:2px;';
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-overlay" id="gf-modal">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title" id="gf-title">Add Gift</div>
+          <button class="modal-close" onclick="closeModal('gf-modal')"><i class="ti ti-x"></i></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="gf-id" />
+          <div class="form-group">
+            <label class="form-label">Event *</label>
+            <select class="form-control" id="gf-event"></select>
+          </div>
+          <div class="form-group" style="position:relative">
+            <label class="form-label">Gifter Name *</label>
+            <input class="form-control" id="gf-gifter" type="text" placeholder="Full name" autocomplete="off" />
+            <div id="gf-gifter-dd" style="${dropStyle}"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address</label>
+            <textarea class="form-control" id="gf-address" placeholder="Street, City, State…" rows="2"></textarea>
+          </div>
+          <div class="form-group" style="position:relative">
+            <label class="form-label">Gift Type *</label>
+            <input class="form-control" id="gf-type" type="text" placeholder="e.g. Cash, Gold, Kind…" autocomplete="off" />
+            <div id="gf-type-dd" style="${dropStyle}"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Quantity *</label>
+            <input class="form-control" id="gf-qty" type="number" min="0" step="0.01" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Note</label>
+            <textarea class="form-control" id="gf-note" placeholder="Optional note…" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Photo (Optional)</label>
+            <div class="photo-preview" id="gf-photo-preview">
+              <div class="photo-placeholder"><span>📷</span>Tap to upload / capture</div>
+            </div>
+            <input type="file" id="gf-photo-input" accept="image/*" style="display:none" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" id="btn-photo-upload"><i class="ti ti-folder-open"></i> Upload</button>
+              <button class="btn btn-ghost btn-sm" id="btn-photo-camera"><i class="ti ti-camera"></i> Camera</button>
+              <button class="btn btn-rose  btn-sm" id="btn-photo-clear" style="display:none"><i class="ti ti-x"></i> Remove</button>
+            </div>
+            <input type="hidden" id="gf-photo-b64" />
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeModal('gf-modal')">Cancel</button>
+            <button class="btn btn-emerald" id="gf-save">Save Gift</button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+
+  const $ = id => document.getElementById(id);
+  const f = { onSaved: null };
+  f.photo = setupPhotoInput({ inputId: 'gf-photo-input', previewId: 'gf-photo-preview', b64Id: 'gf-photo-b64', clearBtnId: 'btn-photo-clear' });
+
+  // Gifter suggestions — one entry per name+address, picking one fills the address too
+  _gfCombo($('gf-gifter'), $('gf-gifter-dd'), q => {
+    const seen = new Map();
+    for (const g of state.gifts) {
+      const key = `${(g.gifterName || '').toLowerCase()}|${(g.address || '').toLowerCase()}`;
+      if (g.gifterName && !seen.has(key) && g.gifterName.toLowerCase().includes(q)) seen.set(key, g);
+    }
+    return [...seen.values()].map(g => ({
+      label: g.gifterName, sub: g.address,
+      pick: () => { $('gf-gifter').value = g.gifterName; $('gf-address').value = g.address || ''; },
+    }));
+  });
+
+  // Gift type suggestions from types already used
+  _gfCombo($('gf-type'), $('gf-type-dd'), q =>
+    [...new Set(state.gifts.map(g => g.giftType).filter(Boolean))]
+      .filter(t => t.toLowerCase().includes(q))
+      .map(t => ({ label: t, pick: () => { $('gf-type').value = t; } })));
+
+  $('gf-modal').addEventListener('click', e => { if (e.target.id === 'gf-modal') closeModal('gf-modal'); });
+
+  $('gf-save').addEventListener('click', async () => {
+    const eventId = $('gf-event').value;
+    const gifter  = $('gf-gifter').value.trim();
+    const type    = $('gf-type').value.trim();
+    const qty     = $('gf-qty').value;
+    if (!eventId) { showToast('Please choose an event', 'error'); return; }
+    if (!gifter)  { showToast('Gifter name is required', 'error'); return; }
+    if (!type)    { showToast('Gift type is required', 'error'); return; }
+    if (!qty || isNaN(parseFloat(qty))) { showToast('Quantity is required', 'error'); return; }
+
+    const gift = {
+      id:              $('gf-id').value || uuid(),
+      eventId,
+      gifterName:      gifter,
+      address:         $('gf-address').value.trim(),
+      giftType:        type,
+      quantity:        parseFloat(qty),
+      note:            $('gf-note').value.trim(),
+      photo:           $('gf-photo-b64').value,
+      updatedDateTime: nowISO(),
+    };
+    const btn = $('gf-save');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Saving…';
+    try {
+      await saveGift(gift);
+      closeModal('gf-modal');
+      showToast('Gift saved ✓', 'success');
+      if (f.onSaved) f.onSaved(gift);
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { btn.disabled = false; btn.textContent = 'Save Gift'; }
+  });
+  return f;
+}
+
+function openGiftForm({ gift = null, eventId = '', onSaved = null } = {}) {
+  if (!state.events.length) { showToast('Create an event first', 'error'); return; }
+  if (!_gf) _gf = _buildGiftForm();
+  _gf.onSaved = onSaved;
+  const $ = id => document.getElementById(id);
+
+  // Event dropdown — newest events first; no default unless one was passed in or only one exists
+  const evts = [...state.events].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const chosen = gift?.eventId || eventId || (evts.length === 1 ? evts[0].id : '');
+  $('gf-event').innerHTML = `<option value="">Select event…</option>` +
+    evts.map(e => `<option value="${esc(e.id)}"${e.id === chosen ? ' selected' : ''}>${esc(e.eventName)}${e.date ? ' — ' + esc(fmtDate(e.date)) : ''}</option>`).join('');
+
+  $('gf-title').textContent = gift ? 'Edit Gift' : 'Add Gift';
+  $('gf-id').value       = gift?.id         || '';
+  $('gf-gifter').value   = gift?.gifterName || '';
+  $('gf-address').value  = gift?.address    || '';
+  $('gf-type').value     = gift?.giftType   || '';
+  $('gf-qty').value      = gift?.quantity ?? '';
+  $('gf-note').value     = gift?.note       || '';
+  $('gf-photo-b64').value = gift?.photo     || '';
+  $('gf-photo-input').value = '';
+  _gf.photo.setPreview(gift?.photo || '');
+  openModal('gf-modal');
 }
 
 

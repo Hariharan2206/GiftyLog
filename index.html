@@ -41,7 +41,10 @@
           <div class="page-title">Overview</div>
           <div class="page-subtitle">Your gift log at a glance</div>
         </div>
-        <button class="btn btn-ghost btn-sm" id="btn-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" id="btn-refresh"><i class="ti ti-refresh"></i> Refresh</button>
+          <button class="btn btn-emerald btn-sm" id="btn-add-gift"><i class="ti ti-plus"></i> Add Gift</button>
+        </div>
       </div>
 
       <div class="cards-grid">
@@ -108,6 +111,8 @@
 
   await loadAll();
   render();
+
+  document.getElementById('btn-add-gift').addEventListener('click', () => openGiftForm({ onSaved: render }));
 
   document.getElementById('btn-refresh').addEventListener('click', async () => {
     await loadAll(); render();
